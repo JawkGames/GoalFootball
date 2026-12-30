@@ -1,0 +1,25 @@
+{
+  "name": "goalfootball",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server --directory www 8080",
+    "test": "node tests/physics.mjs && node tests/content.mjs && node tests/teamplay.mjs && node tests/extra.mjs && node tests/keeper.mjs && node tests/rig.mjs && node tests/stadium.mjs",
+    "test:browser": "node tests/browser.cjs",
+    "capacitor:prepare": "npx cap sync",
+    "test:mobile": "node tests/mobile.cjs",
+    "capacitor:android": "node scripts/hazirla.js android",
+    "capacitor:ios": "node scripts/hazirla.js ios",
+    "test:flow": "node tests/flow.cjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.54.0"
+  },
+  "dependencies": {
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/ios": "^7.0.0",
+    "@capacitor/cli": "^7.0.0"
+  }
+}

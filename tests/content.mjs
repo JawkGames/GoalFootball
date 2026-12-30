@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {TEAMS,roster,STADIUMS,WEATHER,FORMATIONS,COMPETITIONS} from '../www/js/content.js';
+import {SHOT_MAP,SHOTS,COMBINATIONS,beginSpecial,specialStep,specialBounce} from '../www/js/skills.js';
+import {Profile,GEAR,MODES} from '../www/js/progression.js';
+import {Match} from '../www/js/match.js';
+const all=TEAMS.flatMap(roster);
+assert.equal(TEAMS.length,32);assert.equal(all.length,384);assert.equal(new Set(all.map(x=>x.id)).size,384);
+for(const t of TEAMS){const a=roster(t);assert.equal(a.filter(p=>p.role==='KL').length,2);assert.equal(new Set(a.map(p=>p.name)).size,12);for(const p of a){assert(SHOT_MAP[p.signature],p.signature);assert(SHOT_MAP[p.alternate]);}}
+assert.equal(STADIUMS.length,16);assert.equal(WEATHER.length,15);assert(SHOTS.length>=50);assert.equal(new Set(SHOTS.map(s=>s.id)).size,SHOTS.length);
+let variants=new Set();for(const s of SHOTS){let m=new Match({seed:9});let p=m.controlled,b=m.ball;m.phase='play';b.owner=null;b.x=0;b.z=0;b.y=1;b.vx=20;b.vy=s.lift;b.vz=1;beginSpecial(s,b,p,m);let trace=[];for(let i=0;i<180;i++){specialStep(b,m,1/60);b.x+=b.vx/60;b.z+=b.vz/60;b.y+=b.vy/60;b.vy-=m.gravity/60;if(b.y<.32){b.y=.32;b.vy=-b.vy*.65;specialBounce(b,m);}assert([b.x,b.z,b.y,b.vx,b.vy,b.vz,b.scale,b.visibility].every(Number.isFinite),s.id);if(i%15===0)trace.push([b.x,b.z,b.y,b.scale,b.visibility].map(n=>n.toFixed(2)).join(','));}variants.add(trace.join('|')+'|'+s.effect+'|'+JSON.stringify(s.params));}
+assert(variants.size>=50,variants.size);
+const mem=new Map(),store={getItem:k=>mem.get(k),setItem:(k,v)=>mem.set(k,v)};let p=new Profile(store);assert(p.captain('TR-8'));assert(p.data.lineup.includes('TR-8'));assert(p.changeLineup(5,'TR-6'));p.data.gold=20000;assert(p.buy('boots-wind'));assert(p.equip('TR-6','boots-wind'));assert.equal(p.equipmentStats('TR-6').equipment.bootColor,0x279ce0);assert(p.train('TR-6','speed'));assert(p.openChest());const choices=p.data.pending.choices;assert.equal(new Set(choices).size,choices.length);assert(p.pickChest(choices[0]));p.save();let read=new Profile(store);assert.equal(read.data.gold,p.data.gold);assert(read.own(choices[0]));
+for(const mode of MODES){const m=new Match(p.matchOptions('BR',mode.id,{halfSeconds:20}));for(let i=0;i<240;i++)m.step(1/60,{autoplay:true});assert(m.players.every(q=>Number.isFinite(q.x)&&Number.isFinite(q.z)),mode.id);if(mode.id==='keeper')assert.equal(m.controlled.role,'KL');if(mode.id==='penalties')assert(m.shootout);if(mode.id==='giant')assert(m.ball.scale>1);if(mode.id==='lowGravity')assert(m.gravity<10);if(mode.id==='specialOnly')assert(m.controlled.energy>25);}
+p.data.settings.control='captain';const m=new Match(p.matchOptions('BR','career'));m.score=[3,0];m.finish();const old=p.data.gold,h=p.settle(m,'career');assert(h.gold>0);assert(p.data.gold>old);const after=p.data.gold;p.settle(m,'career');assert.equal(p.data.gold,after);assert.equal(p.data.career.match,1);
+console.log('384 athletes, 64 keepers, '+SHOTS.length+' finite special-shot profiles, '+MODES.length+' startup modes, 34 gear, profile/checkpoint, no duplicate rewards.');

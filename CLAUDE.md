@@ -1,0 +1,3 @@
+# GoalFootball çalışma kuralları
+Bu repo Three.js ile gerçek 3D futbol oyunudur. Mevcut oyun akışını çalıştırıp doğruladıktan sonra değiştir; 2D konsept karakterleri oyun içi mesh yerine koyma. Kaptanın kontrolü varsayılan olarak sabit kalmalı. Her ekipman gerçek modelde görünmeli; yeni mekanikler yalnız efekt veya isim olarak eklenmemeli.
+Kullanıcının JAWK mobil oyun üretim kuralları ve O tuşu tam ekran kuralı geçerli. Türkçe kaynak dili, çeviri sonraki talimata bırakılır. Reklam SDK'sı bu sürümde kapalı ve eşlemeleri sonradan kullanıcı belirleyecek. APK/AAB/IPA veya mağaza yayını ancak açık istekle yapılır. Oynanış testini otomatik testten ayır. Sürüm ve pinned raw.githack deneyim bağlantısını ver. Lisanslı gerçek futbolcu/marka kullanma.
