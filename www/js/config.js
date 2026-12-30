@@ -1,4 +1,4 @@
-export const VERSION='0.1.0';
+export const VERSION='0.2.0';
 export const CFG=Object.freeze({
  field:{halfX:34,halfZ:21,goalHalfZ:5.7,goalHeight:2.8,goalDepth:2.3,postRadius:.16,ballRadius:.32,playerRadius:.53,penaltyX:25,penaltyHalfZ:13},
  physics:{step:1/60,gravity:14.7,maxBallSpeed:38,airDrag:.22,bounce:.66,rolling:1.6,maxFrame:.20,maxSteps:14},

@@ -2,6 +2,7 @@ const browser=require('./preview.cjs'),assert=require('node:assert/strict'),fs=r
 browser(async(p,u,errs)=>{
  await p.goto(u+'/?qa=1',{waitUntil:'domcontentloaded',timeout:120000});await p.waitForFunction(()=>window.__goal,null,{timeout:120000});await p.evaluate(()=>__goal.world.applyQuality(0,true));
  console.log('Menu loaded');
+ assert.deepEqual(await p.locator('#controls [data-action]').evaluateAll(nodes=>nodes.map(n=>n.dataset.action)),['A','B','AB']);
  await p.locator('[data-do="team"]').click({timeout:120000});await p.locator('[data-do="player:TR-2"]').click({timeout:120000});await p.locator('[data-do="captain"]').click({timeout:120000});
  assert.equal(await p.evaluate(()=>__goal.profile.data.captain),'TR-2');await p.locator('#back').click({timeout:120000});
  await p.locator('[data-do="gear"]').click({timeout:120000});await p.evaluate(()=>{__goal.profile.data.gold=10000;__goal.open('gear')});await p.locator('[data-do="item:boots-wind"]').click({timeout:120000});await p.locator('[data-do="buy:boots-wind"]').click({timeout:120000});await p.locator('[data-do="equip:boots-wind"]').click({timeout:120000});assert.equal(await p.evaluate(()=>__goal.profile.active('TR-2').equipment.boots),'boots-wind');await p.locator('[data-do="close"]').click({timeout:120000});await p.locator('#back').click({timeout:120000});

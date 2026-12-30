@@ -24,6 +24,15 @@ function shirtField(B,x,y,z){
  let sdf=smin(body,sleeve,.052);const neckHole=(.105*B.neck-Math.hypot(x,z*.98));sdf=Math.max(sdf,Math.min(neckHole,y-.620));
  return sdf+.0022*Math.sin(y*29+x*27)*Math.sin(z*21+x*17);
 }
+// Solve the same shirt surface used by the mesh for small embroidered details.
+export function shirtDepth(body,x,y,side){
+ let lo=0,hi=.36;
+ for(let i=0;i<10;i++){
+  const mid=(lo+hi)/2;
+  if(shirtField(body,x,y,side*mid)>0)hi=mid;else lo=mid;
+ }
+ return side*(hi+.003);
+}
 function shortsField(B,x,y,z){
  const ax=Math.abs(x),hip=.169*B.hip;const rows=[[-.12,.232*B.hip,.150*B.d,0],[-.04,.239*B.hip,.151*B.d,0],[.028,.206*B.hip,.141*B.d,0]];
  const r=profile(y,rows),pel=(Math.sqrt((x/r[1])**2+(z/r[2])**2)-1)*Math.min(r[1],r[2]),body=Math.max(pel,Math.max(-.125-y,y-.028));

@@ -3,7 +3,7 @@
 import * as T from '../lib/three.module.js';
 import {mergeGeometries} from '../lib/BufferGeometryUtils.js';
 import {compactSkinned} from './lod.js';
-import {garment} from './garment.js';
+import {garment,shirtDepth} from './garment.js';
 import {anatomicalHead,anatomicalHand} from './anatomy.js';
 import {Sculpt,studioMaterial,contact,sin,cos,pi,tau,V,mix,clamp,sides} from './sculpt.js';
 const G=x=>Math.exp(-x*x);
@@ -64,17 +64,25 @@ function buildGeometry(athlete,team,gear,rig){
  const add=(sculpt,weight,ao=false)=>addSkin(parts,sculpt.geo(ao),weight);
  const torso=new Sculpt(),pel=k.pelvis,should=pos.chest.y,neck=pos.neck.y,waist=.205*B.hip*s;
  // Tapered neck and fitted shirt from pelvis through anatomically curved shoulders.
- torso.loft(skin,[row(neck-.10*s,.102*B.neck*s,.095*s),row(neck+.02*s,.088*B.neck*s,.087*s),row(neck+.124*s,.094*s,.091*s)],{...SKIN,n:26,steps:11});
+ const throat=new Sculpt();
+ throat.loft(skin,[row(neck-.148*s,.106*B.neck*s,.078*s,0),
+  row(neck-.076*s,.102*B.neck*s,.086*s,0),
+  row(neck+.012*s,.099*B.neck*s,.101*s,-.008*s),
+  row(neck+.092*s,.108*B.neck*s,.112*s,-.005*s),
+  row(neck+.148*s,.115*B.neck*s,.118*s)],{...SKIN,n:28,steps:15});
+ const throatWeights=y=>y<=neck?weightSpec(names.chest,names.neck,(y-neck+.098*s)/(.098*s)):weightSpec(names.neck,names.head,(y-neck)/(.114*s));
+ add(throat,(x,y)=>throatWeights(y));
+ const clothPoint=(x,y,side=1)=>[x*s,pel+y*s,s*shirtDepth(B,x,y,side)];
  const shirt=garment(B,'shirt',s,pel,P.shirt,P.trim,gear._lod);
  addSkin(parts,shirt,(x,y,z)=>{const a=Math.abs(x),tag=x<0?'L':'R';if(y>pel+.30*s&&a>.22*B.w*s){return weightSpec(names.chest,names['shoulder'+tag],(a-.19*B.w*s)/(.13*B.w*s));}return y>pel+.28*s?weightSpec(names.spine,names.chest,(y-pel-.28*s)/(.24*s)):weightSpec(names.pelvis,names.spine,(y-pel)/(.30*s));});
 
  // Stitched two-digit squad number on the front and back, slightly raised from cloth.
  const digitSegments=['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'];
  const segment={a:[[-.030,.045],[.030,.045]],b:[[.034,.041],[.034,.005]],c:[[.034,-.005],[.034,-.041]],d:[[-.030,-.045],[.030,-.045]],e:[[-.034,-.041],[-.034,-.005]],f:[[-.034,.005],[-.034,.041]],g:[[-.030,0],[.030,0]]};
- const number=String(athlete.number);for(let j=0;j<number.length;j++){const x=(j-(number.length-1)/2)*.087*s;for(const seg of digitSegments[Number(number[j])]){const pts=segment[seg];for(const side of [-1,1])torso.line(P.trim,.008*s,pts.map(([dx,dy])=>[side*x+dx*s*side,pel+.32*s+dy*s,side*(.174*B.d*s+.010*s+(B.belly||0)*.35*s)]),{n:7,steps:3,finish:.05});}}
- if(gear.shirtStyle>=3){const a=pel+.20*s,b=pel+.48*s;for(const sign of [-1,1]){torso.line(P.trim,.006*s,[[sign*(-.16)*B.w*s,a,.152*B.d*s],[sign*.012*B.w*s,(a+b)/2,.182*B.d*s],[sign*.19*B.w*s,b,.098*B.d*s]],{n:7,steps:10,finish:.12});}}
+ const number=String(athlete.number);for(let j=0;j<number.length;j++){const x=(j-(number.length-1)/2)*.087*s;for(const seg of digitSegments[Number(number[j])]){const pts=segment[seg];for(const side of [-1,1])torso.line(P.trim,.008*s,pts.map(([dx,dy])=>[...clothPoint(side*(x/s+dx),.32+dy,side)]),{n:7,steps:3,finish:.05});}}
+ if(gear.shirtStyle>=3){for(const sign of [-1,1]){torso.line(P.trim,.006*s,[clothPoint(-sign*.16*B.w,.20),clothPoint(sign*.012*B.w,.34),clothPoint(sign*.19*B.w,.48)],{n:7,steps:10,finish:.12});}}
  // Small original team badge, stitched hem, captain armband is separate below.
- torso.patch(P.trim,[[-.107*s,pel+.41*s,.160*B.d*s],[-.047*s,pel+.41*s,.162*B.d*s],[-.050*s,pel+.47*s,.165*B.d*s],[-.108*s,pel+.47*s,.160*B.d*s]],.005*s);
+ torso.patch(P.trim,[clothPoint(-.107,.41),clothPoint(-.047,.41),clothPoint(-.050,.47),clothPoint(-.108,.47)],.004*s);
  
  add(torso,(x,y)=>y>neck-.06*s?weightSpec(names.chest,names.neck,(y-(neck-.06*s))/(.12*s)):y>pel+.28*s?weightSpec(names.spine,names.chest,(y-pel-.28*s)/(.24*s)):weightSpec(names.pelvis,names.spine,(y-pel)/(.30*s)));
  const shorts=garment(B,'shorts',s,pel,P.shorts,P.trim,gear._lod);
@@ -100,17 +108,17 @@ function buildGeometry(athlete,team,gear,rig){
    b.stud(0x2a2727,0,cy-.013*s,.263*s,.057*s,.041*s,.026*s,{n:22,m:12,finish:.35});b.line(0x392c27,.006*s,[[-.085*s,cy-.106*s,.239*s],[0,cy-.127*s,.247*s],[.085*s,cy-.106*s,.239*s]],{n:8,steps:12});
    if(species===2||species===3)for(let j=0;j<5;j++){let a=j*1.21;b.stud(tint(fur,.7),sin(a)*.196*s,cy+.065*s,cos(a)*.173*s,.040*s,.070*s,.035*s,{n:12,m:8,finish:.12});}
    add(b,[names.head,names.head,0]);
- }else for(const geo of anatomicalHead(look,k.headCenter,s))addSkin(parts,geo,[names.head,names.head,0]);
+ }else for(const geo of anatomicalHead(look,k.headCenter,s))addSkin(parts,geo,(x,y,z)=>y<neck+.114*s&&z<.085*s?throatWeights(y):[names.head,names.head,0]);
  for(const l of rig.limbs){
   const {s:side,tag}=l,hip=pos['hip'+tag],knee=pos['knee'+tag],ankle=pos['ankle'+tag],sh=pos['shoulder'+tag],el=pos['elbow'+tag],wr=pos['wrist'+tag];
   const leg=new Sculpt(),legR=.103*B.muscle*s,calf=.098*B.muscle*s;
   // Exposed leg and sock are one continuous sweep; no missing knee at a bend.
-  leg.loft(skin,[row(ankle.y+.145*s,.067*s,.070*s,0,ankle.x,.86),row(knee.y-.16*s,calf,.093*B.muscle*s,0,knee.x),row(knee.y-.035*s,legR*.82,.090*s,.012*s,knee.x),row(knee.y+.08*s,legR*.90,.105*s,0,knee.x),row(hip.y-.13*s,legR,.117*B.muscle*s,0,hip.x)],{...SKIN,n:26,steps:16});
+  leg.loft(skin,[row(knee.y-.095*s,legR*.65,.063*s,0,knee.x,.86),row(knee.y-.060*s,legR*.74,.076*s,.008*s,knee.x),row(knee.y-.035*s,legR*.82,.090*s,.012*s,knee.x),row(knee.y+.08*s,legR*.90,.105*s,0,knee.x),row(hip.y-.245*s,legR,.109*B.muscle*s,0,hip.x),row(hip.y-.175*s,legR*.72,.072*B.muscle*s,0,hip.x)],{...SKIN,n:26,steps:16});
   // proper separate shorts legs with cuff and subtle cloth folds
 
-  leg.loft(P.socks,[row(ankle.y-.006*s,.063*s,.071*s,0,ankle.x),row(ankle.y+.08*s,.071*s,.074*s,0,ankle.x),row(ankle.y+.23*s,calf,.096*B.muscle*s,.003*s,ankle.x),row(knee.y-.036*s,legR*.88,.094*s,.010*s,knee.x)],{...CLOTH,n:25,steps:14});
+  leg.loft(P.socks,[row(ankle.y-.058*s,.059*s,.064*s,0,ankle.x),row(ankle.y+.08*s,.071*s,.074*s,0,ankle.x),row(ankle.y+.23*s,calf,.096*B.muscle*s,.003*s,ankle.x),row(knee.y-.036*s,legR*.88,.094*s,.010*s,knee.x)],{...CLOTH,n:25,steps:14});
   for(const y of [knee.y-.085*s,knee.y-.118*s])leg.loft(P.trim,[row(y-.012*s,legR*.88,.094*s,.01*s,knee.x),row(y+.008*s,legR*.88,.094*s,.01*s,knee.x)],{...CLOTH,n:22,steps:2});
-  add(leg,(x,y)=>y<knee.y+.095*s?weightSpec(names['hip'+tag],names['knee'+tag],(knee.y+.095*s-y)/(.19*s)):[names['hip'+tag],names['hip'+tag],0]);
+  add(leg,(x,y)=>y<ankle.y+.08*s?weightSpec(names['ankle'+tag],names['knee'+tag],(y-ankle.y+.04*s)/(.12*s)):y<knee.y+.095*s?weightSpec(names['hip'+tag],names['knee'+tag],(knee.y+.095*s-y)/(.19*s)):[names['hip'+tag],names['hip'+tag],0]);
   const foot=new Sculpt();shoe(foot,ankle.x,ankle.y-.156*s,.020*s,.079*B.muscle*s,.156*s,P.shoe,gear.bootTrim??P.trim,gear.bootsStyle||0);
   add(foot,[names['ankle'+tag],names['ankle'+tag],0]);
   const arm=new Sculpt(),radius=.095*B.muscle*s;
@@ -154,29 +162,69 @@ function buildGeometry(athlete,team,gear,rig){
  if(gear.wristband){for(const tag of ['L','R']){const q=pos['wrist'+tag],b=new Sculpt();b.loft(gear.wristColor??0xeee9da,[row(q.y+.01*s,.057*s,.061*s,0,q.x),row(q.y+.065*s,.064*s,.067*s,0,q.x)],{...CLOTH,n:22,steps:4});add(b,[names['wrist'+tag],names['wrist'+tag],0]);}}
  if(gear.headband){const b=new Sculpt(),cy=k.headCenter+.184*s;b.loft(gear.headColor??0xeec54a,[row(cy-.027*s,.218*s,.200*s,.006),row(cy+.020*s,.219*s,.202*s,.006)],{...CLOTH,n:36,steps:5});add(b,[names.head,names.head,0]);}
  if(gear.kneepad)for(const tag of ['L','R']){const q=pos['knee'+tag],b=new Sculpt();b.stud(gear.padColor??0x283140,q.x,q.y,.092*s,.083*s,.098*s,.028*s,{n:18,m:10,finish:.48});add(b,[names['knee'+tag],names['knee'+tag],0]);}
- const geometry=mergeGeometries(parts,false);parts.forEach(g=>g.dispose());geometry.computeBoundingBox();geometry.computeBoundingSphere();contact(geometry);if(gear._lod){const compact=compactSkinned(geometry,.037);geometry.dispose();return compact;}return geometry;
+ const geometry=mergeGeometries(parts,false);parts.forEach(g=>g.dispose());geometry.computeBoundingBox();geometry.computeBoundingSphere();contact(geometry);if(gear._lod){const compact=compactSkinned(geometry,.028);geometry.dispose();return compact;}return geometry;
 }
 export function makeFootballer(athlete,team,gear={}){
  const rig=skeleton(athlete.look),key=JSON.stringify([athlete.id,athlete.number,athlete.look,team.id,gear,athlete.role]);
  let entry=PARTS.get(key);if(!entry){entry={g:buildGeometry(athlete,team,gear,rig),refs:0};PARTS.set(key,entry);}else{PARTS.delete(key);PARTS.set(key,entry);}entry.refs++;pruneModels();const g=entry.g;
  const mesh=new T.SkinnedMesh(g,anatomyMaterial);mesh.name=athlete.name+' · skinned athlete';mesh.frustumCulled=false;mesh.castShadow=true;mesh.receiveShadow=true;
  mesh.add(rig.root);mesh.bind(new T.Skeleton(rig.bones));mesh.position.y=-g.boundingBox.min.y;const root=new T.Group();root.add(mesh);root.userData.rig=rig;root.userData.mesh=mesh;root.userData.athlete=athlete;let released=false;root.userData.dispose=()=>{if(released)return;released=true;entry.refs=Math.max(0,entry.refs-1);mesh.skeleton.dispose();pruneModels();};
- root.userData.pose=(time,state={},dt=1/60)=>pose(rig,mesh,time,state,dt);root.userData.pose(0,{action:'idle',speed:0});
+ // Blend only action transitions. Continuous strides keep exact foot timing.
+ const previous=rig.bones.map(b=>b.quaternion.clone());
+ let priorAction=null,blendLeft=0,previousY=rig.root.position.y;
+ root.userData.pose=(time,state={},dt=1/60)=>{
+  const action=state.action||'idle',smooth=state.live&&priorAction;
+  if(smooth&&action!==priorAction){
+   const locomotion=a=>['idle','walk','run','sprint'].includes(a);
+   const immediate=['shoot','pass','lift','volley','heading','bicycle','land'].includes(action);
+   blendLeft=immediate?0:locomotion(action)&&locomotion(priorAction)?0:.09;
+  }
+  if(smooth&&dt===0)return;
+  pose(rig,mesh,time,state,dt);
+  const weight=smooth&&blendLeft>0?Math.min(1,dt/blendLeft):1;
+  for(let i=0;i<rig.bones.length;i++){
+   const q=rig.bones[i].quaternion;
+   if(weight<1)q.slerp(previous[i],1-weight);
+   previous[i].copy(q);
+  }
+  rig.root.position.y=previousY+(rig.root.position.y-previousY)*weight;
+  previousY=rig.root.position.y;blendLeft=Math.max(0,blendLeft-dt);priorAction=action;
+ };
+ root.userData.pose(0,{action:'idle',speed:0});
  return root;
 }
 function pose(rig,mesh,time,state,dt){
- const {root,spine,chest,neck,head,limbs,k}=rig,action=state.action||'idle',speed=state.speed??Math.hypot(state.vx||0,state.vz||0),move=speed>.12,run=clamp(speed/8),phase=(time*(8+run*5.5))+(state.seed||0)*.21,d=Math.atan2(state.vx||0,state.vz||0)-(state.yaw||0),forward=cos(d),lateral=sin(d);
+ const {root,spine,chest,neck,head,limbs,k}=rig,action=state.action||'idle',speed=state.speed??Math.hypot(state.vx||0,state.vz||0),move=speed>.12,run=clamp(speed/8),phase=state.stride??(time*11+(state.seed||0)*.21),d=Math.atan2(state.vx||0,state.vz||0)-(state.yaw||0),forward=cos(d),lateral=sin(d);
  const t=state.actionTotal?clamp(1-(state.actionTime||0)/state.actionTotal):.5;
- root.position.y=k.pelvis+(move?.023*k.scale*Math.abs(sin(phase)):.005*sin(time*2.3));root.rotation.set(0,0,0);
+ // Step phase travels with the athlete. Solve both legs against the pitch.
+ const bob=move?run*(-.034-.039*sin(phase)**2):.003*sin(time*2.3);
+ root.position.y=k.pelvis+k.scale*bob;root.rotation.set(0,0,0);
  spine.rotation.set(move?.12*forward*run:0,move?sin(phase)*.045:0,move?-.045*lateral:0);chest.rotation.set(.02,move?sin(phase)*-.07:0,.023*sin(time*2.7));neck.rotation.set(0,.035*sin(time*1.5),0);head.rotation.set(0,.025*sin(time*1.7),0);
  for(const l of limbs){
-  const s=l.s,w=sin(phase)*s,swing=Math.max(0,cos(phase)*s),stride=move?w*run:0;
-  l.hip.rotation.set(-stride*.70*forward,lateral*.22*run,s*.036+stride*.26*lateral);
-  l.knee.rotation.set(move?swing*.84*run:0,0,0);l.ankle.rotation.set(-l.hip.rotation.x*.62-l.knee.rotation.x*.68,0,-l.hip.rotation.z*.42);
-  l.shoulder.rotation.set(stride*.60*forward,0,s*(.19+run*.03)+stride*.10*lateral);
-  l.elbow.rotation.set(-.27-run*.46+stride*.17,0,s*-.04);l.wrist.rotation.set(.08,0,s*.03);
+  const s=l.s,stride=-sin(phase)*s*run,swing=Math.max(0,-cos(phase)*s);
+  const lift=run*(.30*swing*swing+.045*swing);
+  const reach=stride*.324,down=.832+bob-lift;
+  const span=Math.min(.83199,Math.hypot(reach,down));
+  const bend=Math.acos(Math.max(-1,Math.min(1,(span*span-.43**2-.402**2)/(2*.43*.402))));
+  const hip=-Math.atan2(reach*forward,down)-Math.atan2(.402*sin(bend),.43+.402*cos(bend));
+  const roll=Math.atan2(reach*lateral,down)+s*.033;
+  l.hip.rotation.set(hip,lateral*.14*run,roll);
+  l.knee.rotation.set(bend,0,0);
+  l.ankle.rotation.set(-hip-bend+.52*swing*run,0,-roll);
+  l.shoulder.rotation.set(stride*.72*forward,0,s*(.17+run*.065)+stride*.15*lateral);
+  l.elbow.rotation.set(-.27-run*.67+stride*.14,0,s*-.04);l.wrist.rotation.set(.08,0,s*.03);
  }
- if(['pass','shoot','special','bicycle','heading'].includes(action)){
+ if(action==='heading'){
+  const drive=sin(pi*t);
+  spine.rotation.x=.46*drive;neck.rotation.x=.29*drive;head.rotation.x=.16*drive;
+  for(const l of limbs){l.shoulder.rotation.set(.58*drive,0,l.s*(.22+.63*drive));l.hip.rotation.x=.27*drive;l.knee.rotation.x=.65*drive;l.ankle.rotation.x=-.30*drive;}
+ }else if(action==='lift'||action==='volley'){
+  const kick=limbs[1],support=limbs[0],swing=sin(pi*(.33+.67*t)),air=action==='volley';
+  kick.hip.rotation.x=-(air?1.52:.91)*swing;kick.knee.rotation.x=.24*swing;kick.ankle.rotation.x=air?.2:-.5*swing;
+  support.hip.rotation.x=air?.18*swing:-.13;support.knee.rotation.x=air?.86*swing:.24;support.ankle.rotation.x=-.1;
+  spine.rotation.x=-(air?.29:.12)*swing;chest.rotation.y=.31*swing;
+  for(const l of limbs)l.shoulder.rotation.z=l.s*(.22+.75*swing);
+ }else if(['pass','shoot','special','bicycle'].includes(action)){
   const special=state.skill||'',style=[...special].reduce((n,c)=>n+c.charCodeAt(0),0)%7,leg=limbs[style%2],other=limbs[1-style%2],kicking=Math.sin(pi*clamp(.25+t*.75)),follow=Math.sin(pi*clamp((t-.10)/.90));
   // The simulation releases the ball at contact. The rendered foot is already
   // extended on that frame, and follows through before planting again.
@@ -184,7 +232,7 @@ function pose(rig,mesh,time,state,dt){
   leg.knee.rotation.x=.22*kicking;leg.ankle.rotation.x=-.20*kicking;
   other.hip.rotation.x=-.16*kicking;other.knee.rotation.x=.18*kicking;
   spine.rotation.x=-.12*kicking;chest.rotation.y=.28*kicking;limbs[0].shoulder.rotation.z=-.65*kicking-.18;limbs[1].shoulder.rotation.z=.50*kicking+.18;
-  if(action==='bicycle'){root.rotation.x=-pi*.85*kicking;root.position.y+=.65*kicking;other.hip.rotation.x=.75*follow;}
+  if(action==='bicycle'){const arc=sin(pi*t);root.rotation.x=-1.56*arc;root.position.y+=.18*arc;other.hip.rotation.x=-1.27*follow;leg.hip.rotation.x=-1.29*cos(t*pi);leg.knee.rotation.x=.36*arc;for(const l of limbs)l.ankle.rotation.x=-.18*arc;}
   if(action==='special'){
    if(style===0){root.position.y+=.40*kicking;root.rotation.z=.30*follow;leg.hip.rotation.x-=.30*kicking;}
    if(style===1){root.rotation.y=.65*follow;spine.rotation.z=.36*kicking;leg.hip.rotation.z=.42*kicking;}
@@ -197,7 +245,16 @@ function pose(rig,mesh,time,state,dt){
  }else if(['tackle','roll','dash','feint','dodge'].includes(action)){
   const a=sin(pi*t);if(action==='roll'){root.rotation.x=tau*t;root.position.y+=.25*a;}else if(action==='tackle'){root.rotation.x=-.66*a;root.position.y-=.30*a;limbs[0].hip.rotation.x=-.87*a;limbs[1].hip.rotation.x=-.38*a;}else {spine.rotation.x=.24*a;root.rotation.z=.26*a;limbs[0].hip.rotation.x=-.65*a;limbs[1].hip.rotation.x=.42*a;}
  }else if(action==='jump'){
-  for(const l of limbs){l.hip.rotation.x=-.30;l.knee.rotation.x=.62;l.shoulder.rotation.z=l.s*.46;}
+  const arc=sin(pi*t);
+  for(const l of limbs){
+   l.hip.rotation.x=-(l.s>0?.92:.26)*arc;l.knee.rotation.x=(l.s>0?.74:1.16)*arc;
+   l.ankle.rotation.x=-.18*arc;l.shoulder.rotation.set(l.s*.56*arc,0,l.s*(.18+.71*arc));
+  }
+  spine.rotation.x=.13*arc;
+ }else if(action==='land'){
+  const sink=.39*sin(pi*t);root.position.y-=.832*k.scale*(1-cos(sink));
+  for(const l of limbs){l.hip.rotation.x=-sink;l.knee.rotation.x=2*sink;l.ankle.rotation.x=-sink;l.shoulder.rotation.z=l.s*(.22+sink);}
+  spine.rotation.x=.56*sink;
  }else if(['save','dive'].includes(action)){
   const a=sin(pi*t),side=state.side||1;root.rotation.z=side*.85*a;root.position.y+=.12*a;for(const l of limbs){l.shoulder.rotation.set(-.90*a,0,l.s*(.24+1.05*a));l.elbow.rotation.x=-.38*a;l.hip.rotation.z=l.s*.20*a;}
  }else if(action==='celebrate'){

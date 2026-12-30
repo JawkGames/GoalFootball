@@ -21,7 +21,13 @@ export function anatomicalHead(look,cy,s){
   // Slightly oversized film-stylized nose and cheeks without floating facial pieces.
   z+=G(x/.053)*G((y+.012)/.06)*((look.seed%5)-2)*.009;
   x*=1+(i===4?.13:i===1?-.08:.01)*G((y+.058)/.08);
-  if(y<-.17){const f=smooth((-.17-y)/.10);x=x*(1-f)+Math.max(-.086,Math.min(.086,x))*f;z=z*(1-f)+Math.max(-.082,Math.min(.082,z))*f;}x*=scaleX;y*=scaleY;p[j*3]=x*s;p[j*3+1]=cy+y*s;p[j*3+2]=z*s*scaleZ;
+  // Fold the open scan boundary into the neck, preserving the chin in front.
+  if(y<-.095){
+   const rear=1-smooth((z-.035)/.10),f=smooth((-.095-y)/.109)*rear;
+   const size=Math.max(1,Math.hypot(x/.078,(z+.012)/.073));
+   x*=1-f+f/size;z=(z+.012)*(1-f+f/size)-.012;
+  }
+  x*=scaleX;y*=scaleY;p[j*3]=x*s;p[j*3+1]=cy+y*s;p[j*3+2]=z*s*scaleZ;
   const front=clamp((z-.065)/.095),mouth=G(x/.073)*G((y+.038)/.027)*front;
   color.copy(skin).lerp(lip,mouth*.58);if(look.fantasy==='ninja'&&y<.015&&y>-.19&&z>.01)color.lerp(new T.Color(0x141d2b),.93);
   const flush=G((Math.abs(x)-.125)/.038)*G((y+.022)/.065)*front;color.lerp(skinMix.set(0xbd685b),flush*.15);

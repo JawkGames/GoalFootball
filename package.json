@@ -1,11 +1,11 @@
 {
   "name": "goalfootball",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "python3 -m http.server --directory www 8080",
-    "test": "node tests/physics.mjs && node tests/content.mjs && node tests/teamplay.mjs && node tests/extra.mjs && node tests/keeper.mjs && node tests/rig.mjs && node tests/stadium.mjs",
+    "test": "node tests/classic.mjs && node tests/physics.mjs && node tests/content.mjs && node tests/teamplay.mjs && node tests/extra.mjs && node tests/keeper.mjs && node tests/rig.mjs && node tests/stadium.mjs",
     "test:browser": "node tests/browser.cjs",
     "capacitor:prepare": "npx cap sync",
     "test:mobile": "node tests/mobile.cjs",

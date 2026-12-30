@@ -7,7 +7,12 @@ Web giriş noktası `www/index.html`. Yerel:
 npm install
 npm start
 ```
-Klavye: WASD/oklar hareket, J pas/müdahale, K şut/mücadele, L zıpla, I depar, U özel, Y süper, Q takım komutları, F ileri hareketler, E isteğe bağlı kontrol değişimi, Shift koşu, **O tam ekran**. Dokunmatik analog joystick ve yeniden düzenlenebilir butonlar. A+B, A+C, B+C, C+D, D+B, Özel+A/B/C/D kombinasyonları. Gamepad normal tek-kaptan kontrolünü destekler.
+Yön için analog çubuğu, okları veya WASD tuşlarını kullan. Aynı yöne iki kez basınca veya çubuğu sona itince oyuncu koşar. Shift de koşmayı sağlar.
+
+- A (J) pas verir, B (K) şut çeker. Top rakipteyken aynı tuşlar kayma ve omuz müdahalesi yapar.
+- A+B için iki tuşa birlikte bas, ortalarına dokun veya boşluk tuşuna bas. Topsuz zıplarsın. Top ayağındayken durarak topu kaldırır, koşarak topla sıçrarsın.
+- Düşen topu A ile sektir. Tepe noktasında A+B ile sıçra, B parlayınca özel şut çek. Ters yön ve B röveşata, havada A pas verir.
+- Duraklatma menüsünden takım komutlarına ve hareketlere erişebilirsin. O tam ekranı açıp kapatır.
 
 ## İçerik
 - 32 milli takım ve 15 zafer sayısıyla açılan fantastik takım; toplam 564 kurmaca futbolcu kaydı, 94 kaleci. Ortak 17 kemikli iskelet; 5 vücut yapısı, farklı yüz morfolojisi, saç, forma, ekipman ve özel takım aksesuarları. Karakter ve top gerçek üç boyutlu mesh; yalnız UI ikonları raster görseller.

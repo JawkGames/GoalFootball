@@ -1,3 +1,4 @@
+import {classic} from './classic.js';
 import {CFG,clamp,lerp,distance,angle,norm} from './config.js';
 import {TEAMS,TEAM_MAP,roster,FORMATIONS,WEATHER,STADIUMS} from './content.js';
 import {MOVE_MAP} from './moves.js';
@@ -7,10 +8,10 @@ const sign=t=>t===0?1:-1;
 const along=(t,x)=>sign(t)*x;
 const mag=v=>Math.hypot(v.vx,v.vz);
 const cap=(v,max)=>{const d=mag(v);if(d>max){v.vx*=max/d;v.vz*=max/d;}};
-const teleport=(p,x,z)=>{p.x=x;p.z=z;p.vx=p.vz=0;p.y=p.vy=0;};
+const teleport=(p,x,z)=>{p.x=x;p.z=z;p.vx=p.vz=0;p.y=p.vy=0;p.leap=0;p.stride=0;};
 const turn=(a,b,k)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*k;
 const decay=(v,dt)=>Math.max(0,(v||0)-dt);
-const actions=['idle','walk','run','sprint','pass','shoot','special','tackle','dash','jump','bicycle','roll','dodge','save','dive','celebrate','stun','control','feint','heading','trap'];
+const actions=['idle','walk','run','sprint','pass','shoot','special','tackle','dash','jump','bicycle','roll','dodge','save','dive','celebrate','stun','control','feint','heading','trap','lift','land','volley'];
 function fieldPosition(team,slot,formation){
  if(slot===0)return {x:-sign(team)*31.4,z:0};
  const [x,z]=(Array.isArray(formation)?formation:FORMATIONS[formation]||FORMATIONS['2-2-1'])[slot-1];
@@ -78,7 +79,7 @@ export class Match{
  kickoff(team,announce=true){this.phase='kickoff';this.phaseTime=M.kickoff;this.restart=null;const p=this.resetPositions(team);this.give(p,true);if(this.extraBall)Object.assign(this.extraBall,{x:0,z:6,y:F.ballRadius,vx:0,vz:0,vy:0,owner:null,lastTeam:1,lastPlayer:null,special:null,cool:.5});if(announce)this.emit('kickoff',{team});}
  give(p,reset=false){
   if(!p)return;
-  Object.assign(this.ball,{owner:p.id,lastTeam:p.team,lastPlayer:p.id,cool:0,special:null,scale:1,visibility:1,spin:0,passTarget:null,vx:0,vz:0,vy:0});
+  Object.assign(this.ball,{liftedBy:null,owner:p.id,lastTeam:p.team,lastPlayer:p.id,cool:0,special:null,scale:1,visibility:1,spin:0,passTarget:null,vx:0,vz:0,vy:0});
   if(reset){this.ball.x=p.x+Math.sin(p.yaw)*C.dribbleOffset;this.ball.z=p.z+Math.cos(p.yaw)*C.dribbleOffset;this.ball.y=F.ballRadius;}
   const prior=this.previousPass;if(prior&&prior.team===p.team&&prior.from!==p.id){this.stats[p.team].passes++;const from=this.players.find(x=>x.id===prior.from);if(from)from.passes++;this.previousPass=null;p.morale=clamp(p.morale+.5,0,100);}
  }
@@ -212,11 +213,9 @@ export class Match{
   if(name==='switch')return this.switchControl();
   if(p.stun>.05)return false;
   switch(name){
-   case'A':return own?this.pass(p):owner?.team===0?this.command('request'):this.tackle(p);
-   case'B':return own?this.shoot(p,'shot',1, null,aim):owner?.team===0?this.command('shoot'):this.tackle(p,'shoulder');
+   case'A':case'B':case'AB':return classic(this,name,p,aim);
    case'C':if(p.y<.05){p.vy=C.jumpVelocity*(.75+p.stats.jump*.42);this.setAction(p,'jump',.65);return true;}return false;
    case'D':p.vx+=Math.sin(p.yaw)*4.1;p.vz+=Math.cos(p.yaw)*4.1;this.setAction(p,'dash',.22);p.stamina=Math.max(0,p.stamina-5);return true;
-   case'AB':if(own){p.vy=2.4;this.setAction(p,'feint',.3);p.energy=clamp(p.energy+3,0,100);return true;}return this.tackle(p);
    case'AC':return own?this.pass(p,null,'lob'):this.command('lob');
    case'BC':return own?this.shoot(p,'bicycle',1.20,null,aim):this.action('C');
    case'CD':p.vy=3.6;p.vx+=Math.sin(p.yaw)*3.4;p.vz+=Math.cos(p.yaw)*3.4;this.setAction(p,'roll',.60);return true;
@@ -257,7 +256,7 @@ export class Match{
   this.score[team]++;this.stats[team].goals++;
   const scorer=this.players.find(p=>p.id===this.ball.lastPlayer);if(scorer&&scorer.team===team){scorer.goals++;scorer.energy=clamp(scorer.energy+20,0,100);this.setAction(scorer,'celebrate',2);}
   for(const p of this.players)if(p.team===team){p.morale=clamp(p.morale+7,0,100);if(p!==scorer)this.setAction(p,'celebrate',1.4);}else p.morale=clamp(p.morale-3,0,100);
-  this.phase='goal';this.phaseTime=M.goalPause;this.goalTeam=team;this.goalReplay=[...this.replay.slice(-24),{p:this.players.map(p=>[p.x,p.y,p.z,p.yaw,p.action,p.actionTime]),b:[this.ball.x,this.ball.y,this.ball.z,this.ball.scale],score:[...this.score]}];this.ball.owner=null;this.ball.special=null;this.ball.vx=this.ball.vz=this.ball.vy=0;this.emit('goal',{team,scorer:scorer?.name||'',score:[...this.score]});
+  this.phase='goal';this.phaseTime=M.goalPause;this.goalTeam=team;this.goalReplay=[...this.replay.slice(-24),{p:this.players.map(p=>[p.x,p.y,p.z,p.yaw,p.action,p.actionTime,p.stride,p.actionTotal,p.vx,p.vz]),b:[this.ball.x,this.ball.y,this.ball.z,this.ball.scale],score:[...this.score]}];this.ball.owner=null;this.ball.special=null;this.ball.vx=this.ball.vz=this.ball.vy=0;this.emit('goal',{team,scorer:scorer?.name||'',score:[...this.score]});
   if(this.half===3&&this.config.knockout||this.config.mode==='golden')this.finish();
   if(this.config.mode==='freeKick'){this.phaseTime=2.1;}
  }
@@ -319,11 +318,12 @@ export class Match{
   let len=Math.min(1,Math.hypot(dir.x||0,dir.z||0)),sprint=!!dir.sprint&&p.stamina>6&&!disabled;
   if(dir.stop||disabled)len=0;if(p.confused>0&&p.team!==0)len*=.65;
   const d=norm(dir.x||0,dir.z||0),speed=C.speed*(.68+p.stats.speed*.46)*(sprint?C.sprint:1)*(p.slow>0?.58:1)*(p.injury>0?.70:1)*(p.stamina<12?.79:1)*(p.team===1?[.84,.96,1.02,1.07,1.13][this.config.difficulty]:1)*(fantasy==='ninja'&&p.action==='dash'?1.38:1)*(p.team===0&&this.countryAbility?.time>0?1.12:1)*(fantasy==='ghost'&&p.energy>70?1.12:1);
-  const acc=clamp(dt*(disabled?2.6:10.5)*grip,.02,1);
+  const acc=clamp(dt*(disabled?2.6:p.leap?(len>0?3.6:.75):10.5)*grip,.005,1);
   p.vx=lerp(p.vx,d.x*len*speed,acc);p.vz=lerp(p.vz,d.z*len*speed,acc);
   p.x=clamp(p.x+p.vx*dt,-F.halfX-.6,F.halfX+.6);p.z=clamp(p.z+p.vz*dt,-F.halfZ-.5,F.halfZ+.5);
-  if(len>.03)p.yaw=turn(p.yaw,Math.atan2(d.x,d.z),Math.min(1,dt*C.turn));
-  if(p.y>0||p.vy>0){p.vy-=this.gravity*dt;p.y+=p.vy*dt;if(p.y<=0){p.y=0;p.vy=0;if(wasAir&&p.landingShock){for(const q of this.players)if(q.team!==p.team&&distance(q,p)<2.5){q.stun=.48;this.setAction(q,'stun',.48);}this.emit('shock',{x:p.x,z:p.z,r:2.5,color:0xffbc68});p.landingShock=0;}}}
+  p.stride=((p.stride||0)+dt*mag(p)*1.68/p.look.height)%(Math.PI*2);
+  if(len>.03&&!['volley','heading','bicycle','shoot','pass'].includes(p.action))p.yaw=turn(p.yaw,Math.atan2(d.x,d.z),Math.min(1,dt*C.turn));
+  if(p.y>0||p.vy>0){p.vy-=this.gravity*dt;p.y+=p.vy*dt;if(p.y<=0){p.y=0;p.vy=0;if(p.leap){p.leap=0;if(p.action==='jump'||p.actionTime<.09)this.setAction(p,'land',.14);}if(wasAir&&p.landingShock){for(const q of this.players)if(q.team!==p.team&&distance(q,p)<2.5){q.stun=.48;this.setAction(q,'stun',.48);}this.emit('shock',{x:p.x,z:p.z,r:2.5,color:0xffbc68});p.landingShock=0;}}}
   if(sprint&&p.staminaReserve>0){const keep=Math.min(p.staminaReserve,dt*3);p.staminaReserve-=keep;p.stamina=Math.min(100,p.stamina+keep);}
   p.stamina=clamp(p.stamina+dt*(sprint?-C.sprintDrain*(1+weather.fatigue)/(.8+.4*p.stats.stamina):C.staminaRecover*(len>.05?.55:1)),0,100);
   p.energy=clamp(p.energy+dt*(.75+p.stats.special*.60+(fantasy==='robot'?.55:0)+(p.team===0&&this.countryAbility?.time>0?2.4:0)),0,100);
@@ -372,7 +372,12 @@ export class Match{
  advanceBall(dt){
   const b=this.ball,owner=this.owner;
   if(owner){
-   const off=C.dribbleOffset+(owner.action==='sprint'?.23:0);b.x=owner.x+Math.sin(owner.yaw)*off;b.z=owner.z+Math.cos(owner.yaw)*off;b.y=F.ballRadius*b.scale+owner.y*.8+(owner.role==='KL'?.85:0);b.vx=owner.vx;b.vz=owner.vz;b.vy=owner.vy;b.lastTeam=owner.team;this.stats[owner.team].possessions+=dt;
+   const step=owner.stride||0,pace=clamp(mag(owner)/9,0,1);
+   const touch=owner.leap?0:pace*Math.abs(Math.sin(step));
+   const off=owner.leap?.59:C.dribbleOffset+touch*.19,side=owner.leap?.12:Math.cos(step)*pace*.12;
+   b.x=owner.x+Math.sin(owner.yaw)*off+Math.cos(owner.yaw)*side;
+   b.z=owner.z+Math.cos(owner.yaw)*off-Math.sin(owner.yaw)*side;
+   b.y=F.ballRadius*b.scale+owner.y+touch*.075+(owner.leap?.09:0)+(owner.role==='KL'?.85:0);b.vx=owner.vx;b.vz=owner.vz;b.vy=owner.vy;b.lastTeam=owner.team;this.stats[owner.team].possessions+=dt;
   }else{
    b.cool=decay(b.cool,dt);const old={x:b.x,z:b.z,y:b.y};
    specialStep(b,this,dt);
@@ -380,7 +385,7 @@ export class Match{
    if(b.spin){b.vz+=b.vx*b.spin*.028*dt;b.spin*=1-dt*.65;}
    b.vy-=this.gravity*dt;
    b.x+=b.vx*dt;b.z+=b.vz*dt;b.y+=b.vy*dt;
-   if(b.y<F.ballRadius*b.scale){const hit=b.vy<-1.1;b.y=F.ballRadius*b.scale;b.vy=hit?-b.vy*P.bounce:0;if(hit)specialBounce(b,this);
+   if(b.y<F.ballRadius*b.scale){b.liftedBy=null;const hit=b.vy<-1.1;b.y=F.ballRadius*b.scale;b.vy=hit?-b.vy*P.bounce:0;if(hit)specialBounce(b,this);
     const grip=1/(this.weather.friction||1)/(STADIUMS[this.config.stadium]?.grip||1);
     const f=Math.max(0,1-dt*P.rolling*grip);b.vx*=f;b.vz*=f;
    }else{b.vx*=1-dt*P.airDrag;b.vz*=1-dt*P.airDrag;}
@@ -388,7 +393,8 @@ export class Match{
    if(b.cool<=0&&this.challenge?.kind!=='target'){
     for(const keeper of this.players.filter(p=>p.role==='KL'))if(this.goalkeeperSave(keeper))break;
     if(!b.owner)for(const p of this.players){
-     if(p.role==='KL'||p.stun>0||b.visibility<.4||b.lastPlayer===p.id&&mag(b)>4)continue;
+     if(b.liftedBy===p.id&&(b.vy>0||b.y>.59||p.leap))continue;
+     if(b.y<p.y-.08||p.role==='KL'||p.stun>0||b.visibility<.4||b.lastPlayer===p.id&&mag(b)>4)continue;
      const r=F.playerRadius+F.ballRadius*b.scale;const d=distance(b,p);
      if(b.special&&SHOT_MAP[b.special.id]?.effect==='decoy'&&p.team!==b.lastTeam&&d<r+1.8&&this.rng()<dt*.9){p.confused=.75;}
      if(d<r&&b.y<p.y+1.25){
@@ -455,6 +461,7 @@ export class Match{
  step(frame,input={}){
   if(this.paused||this.result||!Number.isFinite(frame)||frame<=0)return;
   const elapsed=Math.min(frame,P.maxFrame),loops=Math.ceil(elapsed/P.step),dt=elapsed/loops;
+  this.intent={x:input.x||0,z:input.z||0,sprint:!!input.sprint};
   if(input.actions)for(const a of input.actions)this.action(typeof a==='string'?a:a.name,typeof a==='object'?a.aim:null);
   for(let k=0;k<loops;k++){
    this.time+=dt;
@@ -495,7 +502,7 @@ this.teamMoveCd=Math.max(0,(this.teamMoveCd||0)-dt);if(this.coop){this.coop.time
    if(this.config.mode==='randomPower'){this.randomPowerClock-=dt;if(this.randomPowerClock<=0){this.randomPowerClock=10;for(const p of this.players)p.activeSkill=SHOTS[Math.floor(this.rng()*SHOTS.length)].id;this.emit('rare',{name:'Yeni özel güçler dağıtıldı!'});}}
    if(this.challenge){const c=this.challenge,q=c.targets[c.done];c.time+=dt;if(q){const hit=c.kind==='target'?(!this.ball.owner&&distance(this.ball,q)<q.r&&Math.abs(this.ball.y-q.y)<1.8):(this.owner===this.controlled&&distance(this.controlled,q)<q.r);if(hit){c.done++;this.score[0]=c.done;this.emit('challengeHit',{done:c.done,total:c.total,x:q.x,z:q.z});if(c.kind==='target'){teleport(this.controlled,7,this.controlled.z);this.give(this.controlled,true);}}}if(c.done>=c.total||c.time>=150){this.score[1]=c.done===c.total?0:c.total;this.finish();return;}}
 
-   if(this.time-this.lastReplayAt>.1){this.lastReplayAt=this.time;this.replay.push({p:this.players.map(p=>[p.x,p.y,p.z,p.yaw,p.action,p.actionTime]),b:[this.ball.x,this.ball.y,this.ball.z,this.ball.scale],score:[...this.score]});if(this.replay.length>55)this.replay.shift();}
+   if(this.time-this.lastReplayAt>.1){this.lastReplayAt=this.time;this.replay.push({p:this.players.map(p=>[p.x,p.y,p.z,p.yaw,p.action,p.actionTime,p.stride,p.actionTotal,p.vx,p.vz]),b:[this.ball.x,this.ball.y,this.ball.z,this.ball.scale],score:[...this.score]});if(this.replay.length>55)this.replay.shift();}
    if(this.result)return;
   }
  }

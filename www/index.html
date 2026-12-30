@@ -9,12 +9,14 @@
  <div id="playerHud"><strong id="playerName"></strong><div class="statline"><label>ENERJİ</label><div class="meter"><i id="energy"></i></div></div><div class="statline"><label>GÜÇ</label><div class="meter stamina"><i id="stamina"></i></div></div><small id="currentSkill"></small></div>
  <canvas id="radar" width="240" height="148"></canvas><div id="announcement" hidden></div><div id="notice" hidden></div>
  <div id="controls">
-  <button class="playbtn cmd moves" data-action="moves" data-layout="moves">HAREKET<small>F</small></button><div id="joystick" data-layout="stick"><span class="cross"></span><div class="knob"></div></div>
-  <button class="playbtn cmd" data-action="command" data-layout="command">TAKIM<small>Q</small></button><button class="playbtn" data-action="A" data-layout="A">A<small>PAS · J</small></button><button class="playbtn attack" data-action="B" data-layout="B">B<small>ŞUT · K</small></button><button class="playbtn" data-action="C" data-layout="C">C<small>ATLA · L</small></button><button class="playbtn" data-action="D" data-layout="D">D<small>DEPAR · I</small></button><button class="playbtn special" data-action="Special" data-layout="special"><img src="assets/icons/ball.webp" alt=""><small>ÖZEL · U</small></button><button class="playbtn super" data-action="Super" data-layout="super">★<small>SÜPER · Y</small></button>
+  <div id="joystick" data-layout="stick"><span class="cross"></span><div class="knob"></div></div>
+  <button class="playbtn" data-action="A" data-layout="A">A<small>PAS</small></button>
+  <button class="playbtn attack" data-action="B" data-layout="B">B<small>ŞUT</small></button>
+  <button class="playbtn pair" data-action="AB" data-layout="AB" aria-label="A+B">A+B<small>ZIPLA</small></button>
  </div>
 </div>
 <div id="modal" hidden><div class="modal-inner" id="modalContent"></div></div>
 <div id="loading" hidden><img src="assets/icons/ball.webp" alt=""><strong>SAHA HAZIRLANIYOR</strong><span>Futbolcular ve stadyum hazırlanıyor…</span></div>
 <div id="toast" role="status" hidden></div>
-<footer id="footer">JAWK GAMES <span>•</span> v0.1.0</footer>
+<footer id="footer">JAWK GAMES <span>•</span> v0.2.0</footer>
 </div><script type="module" src="./js/main.js"></script></body></html>
