@@ -26,9 +26,13 @@ export function classic(m,name,p,aim){
   p.vy=C.jumpVelocity*(.75+p.stats.jump*.42);
   p.leap=p.vy;m.setAction(p,'jump',2*p.vy/m.gravity);return true;
  }
- if(!high&&b.liftedBy===p.id&&!b.owner&&name==='A'&&b.vy<0&&b.y<=1.48&&canTouch(m,p))return lift(m,p,x);
+ if(!high&&b.liftedBy===p.id&&!b.owner){
+  // While under our own toss, a mistimed kick must never turn into a tackle.
+  if(!canTouch(m,p)||b.vy>=0)return false;
+  if(name==='A')return b.y<=1.65&&lift(m,p,x);
+ }
  if(!own&&!canTouch(m,p)){
-  if(high)return false;
+  if(high||(!m.owner&&distance(p,b)<1.35))return false;
   if(m.owner?.team===p.team)return m.command(name==='A'?'request':'shoot');
   return m.tackle(p,name==='A'?'tackle':'shoulder');
  }

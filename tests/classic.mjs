@@ -11,7 +11,8 @@ function setup(){
 function advance(m,n,opts={}){for(let i=0;i<n;i++)m.step(1/60,opts);}
 let m=setup(),p=m.controlled;
 assert(m.action('AB'));assert.equal(m.owner,null);assert.equal(p.y,0);
-advance(m,34);assert(m.ball.y>2.5);assert(m.action('AB'));
+advance(m,20);assert(!m.action('B'));assert(!m.action('A'));assert.equal(m.owner,null);
+advance(m,14);assert(m.ball.y>2.5);assert(m.action('AB'));
 advance(m,20);assert(airReady(m));assert(m.action('B'));assert.equal(m.ball.special.id,'fire');assert.equal(p.action,'volley');
 m=setup();p=m.controlled;m.action('AB');
 advance(m,63);assert(m.ball.vy<0&&m.ball.y<1.5);assert(m.action('A'));assert(m.ball.vy>0);assert.equal(m.owner,null);
